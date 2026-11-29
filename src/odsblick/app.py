@@ -27,6 +27,8 @@ _AUTH_FIELDS = {
 _NO_AXIS = "__choose__"
 _SAMPLE_INDEX_LABEL = "Sample index (no time axis)"
 _ADD_ALL_LIMIT = 15
+_CONNECTION_SIDEBAR_WIDTH = 380
+_CONNECTION_SIDEBAR_COLLAPSED_WIDTH = 36
 _TREE_SYMBOLS = {
     "aotest": ("🧪", "Test"),
     "aosubtest": ("📁", "Subtest"),
@@ -55,16 +57,20 @@ class OdsblickApp:
         self._build_connection()
         self._build_hierarchy()
         self._build_groups()
+        self.connection_sidebar = pn.Card(
+            self.connection_card,
+            self.memory,
+            self.notice_log,
+            self.reset_button,
+            title="odsblick",
+            collapsible=True,
+            collapsed=False,
+            width=_CONNECTION_SIDEBAR_WIDTH,
+        )
+        self.connection_sidebar.param.watch(self._resize_connection_sidebar, "collapsed")
         self._unsubscribe = controller.subscribe(self._on_change)
         self.layout = pn.Row(
-            pn.Column(
-                pn.pane.Markdown("## odsblick"),
-                self.connection_card,
-                self.memory,
-                self.notice_log,
-                self.reset_button,
-                width=380,
-            ),
+            self.connection_sidebar,
             pn.Column(self.hierarchy_card, self.preview_card, self.inspection_card, width=480),
             pn.Column(self.groups_column, sizing_mode="stretch_width", min_width=500),
             sizing_mode="stretch_width",
@@ -326,6 +332,19 @@ class OdsblickApp:
                 data[field] = str(widget.value).strip()
         return profile_from_mapping(data)
 
+    def _resize_connection_sidebar(self, event: Any) -> None:
+        self._update_connection_sidebar(bool(event.new))
+
+    def _set_connection_sidebar_collapsed(self, collapsed: bool) -> None:
+        self.connection_sidebar.collapsed = collapsed
+        self._update_connection_sidebar(collapsed)
+
+    def _update_connection_sidebar(self, collapsed: bool) -> None:
+        self.connection_sidebar.width = (
+            _CONNECTION_SIDEBAR_COLLAPSED_WIDTH if collapsed else _CONNECTION_SIDEBAR_WIDTH
+        )
+        self.connection_sidebar.title = "" if collapsed else "odsblick"
+
     def _on_connect(self, _: Any) -> None:
         try:
             profile = self.profile_from_fields()
@@ -353,6 +372,7 @@ class OdsblickApp:
         for auth_widget in self._auth_widgets.values():
             auth_widget.disabled = not disconnected
         self.secret_input.disabled = not disconnected
+        self._set_connection_sidebar_collapsed(c.status == "connected")
         self._last_column_click = None
         self._render_preview()
 

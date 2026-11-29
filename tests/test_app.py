@@ -9,6 +9,7 @@ import pytest
 from conftest import Channel, FakeOds, build_tree
 
 from odsblick.app import OdsblickApp, create_app
+from odsblick.connections import Config
 from odsblick.controller import ImmediateRunner, TreeRow, WorkbenchController
 from odsblick.hierarchy import NodeRef
 from odsblick.workspace import WorkspaceStore
@@ -132,6 +133,51 @@ def test_full_workflow_through_widgets(app: OdsblickApp) -> None:
     assert not view.status.visible and not view.notices.visible
     view.remove_button.clicks += 1
     assert app.groups_column.objects == [app.groups_placeholder]
+
+
+def test_connection_sidebar_collapses_after_connecting_and_reopens_on_disconnect(app: OdsblickApp) -> None:
+    expanded_width = app.connection_sidebar.width
+    assert expanded_width is not None
+    assert not app.connection_sidebar.collapsed
+
+    _connect(app)
+    assert app.connection_sidebar.collapsed
+    assert app.connection_sidebar.width is not None and app.connection_sidebar.width <= 40
+    assert app.connection_sidebar.title == ""
+
+    app.connection_sidebar.collapsed = False
+    assert app.connection_sidebar.width == expanded_width
+    assert app.connection_sidebar.title == "odsblick"
+    assert app.connect_button.disabled and not app.disconnect_button.disabled
+
+    app.disconnect_button.clicks += 1
+    assert not app.connection_sidebar.collapsed
+    assert app.connection_sidebar.width == expanded_width
+    assert app.connection_sidebar.title == "odsblick"
+
+
+def test_connection_sidebar_reopens_when_connection_fails(tmp_path: Path) -> None:
+    def fail(config: Config, secret: str | None) -> FakeOds:
+        raise RuntimeError("401 Unauthorized")
+
+    controller = WorkbenchController(
+        runner=ImmediateRunner(),
+        connector=fail,
+        workspace=WorkspaceStore(tmp_path / "ws.json"),
+    )
+    app = create_app(controller=controller)
+    expanded_width = app.connection_sidebar.width
+    assert expanded_width is not None
+    app.controller.set_profile(Config("demo", "https://h/api", "basic", username="u"))
+    app.connection_sidebar.collapsed = True
+
+    app.controller.connect("secret")
+
+    assert app.controller.status == "disconnected"
+    assert not app.connection_sidebar.collapsed
+    assert app.connection_sidebar.width == expanded_width
+    assert "401" in app.notice_log.object
+    app.close()
 
 
 def _show_columns(app: OdsblickApp) -> None:
