@@ -1,0 +1,66 @@
+[project]
+name = "odsblick"
+version = "0.1.0"
+description = "Browse ASAM ODS servers and plot large submatrices with Panel and hvPlot"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "datashader>=0.19.1",
+    "holoviews>=1.23.2",
+    "hvplot>=0.13.0",
+    "jsonschema>=4.26.0",
+    "keyring>=25.7.0",
+    "numpy>=2.5.5",
+    "odsbox[oidc]>=1.10.1",
+    "pandas>=3.1.1",
+    "panel>=1.11.1",
+    "platformdirs>=4.14.9",
+    "tsdownsample>=0.1.5.1",
+]
+
+[project.scripts]
+odsblick = "odsblick.main:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pandas-stubs>=3.1.0.261029",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
+]
+
+[tool.pytest.ini_options]
+log_cli = true
+log_cli_level = "INFO"
+testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = ["integration: read-only tests against a live ASAM ODS server (run with -m integration)"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+files = ["src", "tests"]
+python_version = "3.13"
+strict = true
+# Panel exposes untyped callables; retain strict checking for our own code.
+untyped_calls_exclude = ["panel"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+disallow_incomplete_defs = false
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["hvplot.*", "holoviews.*", "datashader.*", "panel.*", "bokeh.*", "keyring.*", "platformdirs.*"]
+ignore_missing_imports = true
